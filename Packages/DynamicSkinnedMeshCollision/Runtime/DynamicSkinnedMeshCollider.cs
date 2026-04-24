@@ -97,7 +97,7 @@ namespace DynamicSkinnedMeshCollision
             }
 
             // NOTE:
-            // Internal_Create is not allowed to be called from a MonoBehaviour constructor (or instance field initializer). 
+            // Internal_Create is not allowed to be called from a MonoBehaviour constructor (or instance field initializer).
             _mesh = new Mesh();
             _mesh.name = "ColliderMesh";
 
@@ -127,19 +127,18 @@ namespace DynamicSkinnedMeshCollision
             _computeShader.GetKernelThreadGroupSizes(_kernelId, out threadGroupSizeX, out threadGroupSizeY, out threadGroupSizeZ);
             _dispatchCount = Mathf.CeilToInt(vertexCount / (float)threadGroupSizeX);
 
-            // Initialize mesh vertex array
-            _vertexDataArray = new NativeArray<VertexData>(vertexCount, Allocator.Temp);
-            for (int i = 0; i < vertexCount; i++)
+            // Initialize vertex data array using zero-allocation API.
+            // Mesh.AcquireReadOnlyMeshData exposes the mesh vertex data as NativeArray.
+            _vertexDataArray = new NativeArray<VertexData>(vertexCount, Allocator.Persistent);
+            using (var meshDataArray = Mesh.AcquireReadOnlyMeshData(_mesh))
             {
-                _vertexDataArray[i] = new VertexData()
-                {
-                    Position = _mesh.vertices[i]
-                };
+                var positions = _vertexDataArray.Reinterpret<Vector3>();
+                meshDataArray[0].GetVertices(positions);
             }
 
             // Initialize compute buffer
-            _outputVertexBuffer = new ComputeBuffer(vertexCount, 3 * 4); // 3 * 4bytes = sizeof(Vector3)
-            if (_vertexDataArray.IsCreated) _outputVertexBuffer.SetData(_vertexDataArray);
+            _outputVertexBuffer = new ComputeBuffer(vertexCount, Marshal.SizeOf<VertexData>());
+            _outputVertexBuffer.SetData(_vertexDataArray);
 
             RequestMeshDataReadback();
 
@@ -169,7 +168,9 @@ namespace DynamicSkinnedMeshCollision
         {
             if (_readbackRequest.done && !_readbackRequest.hasError)
             {
-                _vertexDataArray = _readbackRequest.GetData<VertexData>();
+                // Copy the readback view into the persistent buffer rather than reassigning
+                // the field, which would leak the Persistent NativeArray allocated in Initialize.
+                _readbackRequest.GetData<VertexData>().CopyTo(_vertexDataArray);
 
                 _mesh.MarkDynamic();
                 _mesh.SetVertexBufferData(_vertexDataArray, 0, 0, _vertexDataArray.Length);
@@ -203,6 +204,11 @@ namespace DynamicSkinnedMeshCollision
             }
 
             _outputVertexBuffer?.Release();
+
+            if (_vertexDataArray.IsCreated)
+            {
+                _vertexDataArray.Dispose();
+            }
 
             _skinnedMeshRenderer = null;
             _meshCollider = null;
