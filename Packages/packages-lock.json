@@ -213,10 +213,23 @@
       },
       "url": "https://packages.unity.com"
     },
+    "com.yucchiy.unicli-server": {
+      "version": "https://github.com/yucchiy/UniCli.git?path=src/UniCli.Unity/Packages/com.yucchiy.unicli-server#v1.3.2",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "be0abbd15c319e1fd6c1843f4d57acbe90eedfce"
+    },
     "jp.sotanmochi.dynamic-skinned-mesh-collision": {
       "version": "file:DynamicSkinnedMeshCollision",
       "depth": 0,
       "source": "embedded",
+      "dependencies": {}
+    },
+    "jp.sotanmochi.geometrytoolkit": {
+      "version": "file:../../../GeometryToolkit/src/GeometryToolkit.Unity/Packages/GeometryToolkit",
+      "depth": 0,
+      "source": "local",
       "dependencies": {}
     },
     "com.unity.modules.accessibility": {
